@@ -229,11 +229,6 @@ class MultilayerMqttService extends EventEmitter {
   }
 
   // Standard TV control methods (inherited from original)
-  async publishCommand(tvId, command) {
-    const topic = config.getMqttTopic(tvId, 'command');
-    this.publish(topic, command);
-  }
-
   async publishConfig(tvId, configData) {
     const topic = config.getMqttTopic(tvId, 'config');
     this.publish(topic, configData);

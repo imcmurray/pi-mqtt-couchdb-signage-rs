@@ -1,7 +1,7 @@
 {
-  "version": "v1.4.2-2-gef0defc",
-  "commit_hash": "ef0defc2e88cdd97172fb91409ded9aa9e728b0d",
-  "commit_short": "ef0defc",
+  "version": "v1.4.2-3-g29ddc14",
+  "commit_hash": "29ddc14abd1ac74c607c943c76086c868e2f30f5",
+  "commit_short": "29ddc14",
   "branch": "tv-and-player-fixes",
-  "build_time": "2027-01-01T16:12:16.039Z"
+  "build_time": "2027-01-01T16:12:16.069Z"
 }
