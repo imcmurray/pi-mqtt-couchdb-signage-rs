@@ -58,7 +58,7 @@ mod image_schedule;
 mod layer_data;
 mod emoji;
 
-use transition_precompute::TransitionPrecomputer;
+use transition_precompute::{transition_frames, TransitionPrecomputer};
 
 use mqtt_client::{MqttClient, SlideshowCommand, TvStatus};
 use slideshow_controller::{ControllerConfig, SlideshowController};
@@ -1008,8 +1008,7 @@ impl ImageManager {
         let to_img = load_and_scale_image_with_orientation(&self.images[to_idx], DEFAULT_LANDSCAPE_WIDTH, DEFAULT_LANDSCAPE_HEIGHT, orientation)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
 
-        let frame_count = (transition_duration.as_millis() / 33) as usize; // ~30 FPS
-        let frame_duration = transition_duration / frame_count as u32;
+        let (frame_count, frame_duration) = transition_frames(transition_duration);
 
         println!(
             "Generating {} transition frames at {}ms per frame",

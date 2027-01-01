@@ -2,6 +2,7 @@ const Layer = require('../models/Layer');
 const TV = require('../models/tv.multilayer');
 const Preset = require('../models/Preset');
 const cron = require('node-cron');
+const { sendTvCommand } = require('./tvCommandService');
 
 /**
  * Batch Scheduler Service
@@ -179,7 +180,7 @@ class BatchScheduler {
           break;
 
         case 'send_command':
-          await this.sendCommandToTVs(params.tv_ids || params.location, params.command);
+          await this.sendCommandToTVs(params.tv_ids || params.location, params.command, params.params);
           break;
 
         default:
@@ -309,12 +310,23 @@ class BatchScheduler {
   /**
    * Send command to TVs
    */
-  async sendCommandToTVs(target, command) {
+  async sendCommandToTVs(target, command, params = {}) {
     try {
       let tvs;
 
       if (Array.isArray(target)) {
-        tvs = await Promise.all(target.map(id => TV.findById(id)));
+        tvs = await Promise.all(target.map(async id => {
+          try {
+            const tv = await TV.findById(id);
+            if (!tv) {
+              console.error(`TV not found: ${id}`);
+            }
+            return tv;
+          } catch (error) {
+            console.error(`Error looking up TV ${id}:`, error);
+            return null;
+          }
+        }));
         tvs = tvs.filter(tv => tv);
       } else {
         const allTVs = await TV.findAll();
@@ -327,11 +339,17 @@ class BatchScheduler {
         return;
       }
 
+      let sent = 0;
       for (const tv of tvs) {
-        await mqttService.publishCommand(tv.tv_id, command, {});
+        try {
+          await sendTvCommand(tv, command, params);
+          sent++;
+        } catch (error) {
+          console.error(`Error sending command to TV ${tv._id}:`, error);
+        }
       }
 
-      console.log(`Sent command "${command}" to ${tvs.length} TVs`);
+      console.log(`Sent command "${command}" to ${sent} TVs`);
     } catch (error) {
       console.error('Error sending command:', error);
     }

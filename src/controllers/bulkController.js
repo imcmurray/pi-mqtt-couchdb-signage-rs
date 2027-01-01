@@ -2,6 +2,7 @@ const TV = require('../models/tv.multilayer');
 const Layer = require('../models/Layer');
 const Preset = require('../models/Preset');
 const mqttService = require('../services/multilayer.mqttService');
+const { sendTvCommand } = require('../services/tvCommandService');
 const Joi = require('joi');
 
 /**
@@ -281,7 +282,7 @@ async function bulkUpdateTVs(req, res) {
 
           case 'send_command':
             if (mqttService.isConnected()) {
-              await mqttService.publishCommand(tv.tv_id, updates.command, updates.params || {});
+              await sendTvCommand(tv, updates.command, updates.params);
               results.success.push({ tv_id: tvId, message: 'Command sent' });
             } else {
               results.failed.push({ tv_id: tvId, error: 'MQTT not connected' });
@@ -479,7 +480,7 @@ async function locationOperation(req, res) {
 
           case 'send_command':
             if (mqttService.isConnected()) {
-              await mqttService.publishCommand(tv.tv_id, data.command, data.params || {});
+              await sendTvCommand(tv, data.command, data.params);
               results.success.push({ tv_id: tv.tv_id, command: data.command });
             } else {
               results.failed.push({ tv_id: tv.tv_id, error: 'MQTT not connected' });
@@ -795,7 +796,7 @@ async function bulkSendCommand(req, res) {
           continue;
         }
 
-        await mqttService.publishCommand(tv.tv_id, command, {});
+        await sendTvCommand(tv, command);
         results.success.push({ tv_id: tvId, command });
       } catch (err) {
         results.failed.push({ tv_id: tvId, error: err.message });

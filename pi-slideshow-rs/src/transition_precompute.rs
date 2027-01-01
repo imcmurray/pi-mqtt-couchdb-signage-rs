@@ -23,6 +23,13 @@ fn rgba_to_bgra_buffer(image: &RgbaImage) -> Vec<u8> {
     buffer
 }
 
+/// Frame count (~30 FPS, clamped to 2..=3600) and time per frame for a transition
+pub fn transition_frames(duration: Duration) -> (usize, Duration) {
+    let frame_count = (duration.as_millis() / 33).clamp(2, 3600) as usize;
+    let frame_duration = (duration / frame_count as u32).max(Duration::from_nanos(1));
+    (frame_count, frame_duration)
+}
+
 /// Status of pre-computation
 #[derive(Debug, Clone, PartialEq)]
 pub enum PrecomputeStatus {
@@ -201,8 +208,7 @@ impl TransitionPrecomputer {
         *self.cancel_token.write().await = false;
 
         // Calculate frame count
-        let frame_count = (transition_duration.as_millis() / 33) as usize;
-        let frame_count = frame_count.max(2); // At least 2 frames
+        let (frame_count, _) = transition_frames(transition_duration);
 
         println!(
             "🔄 Starting pre-computation: {} frames for {} transition",
@@ -406,6 +412,45 @@ impl Clone for TransitionPrecomputer {
             width: self.width,
             height: self.height,
             target_fps: self.target_fps,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn transition_frames_are_always_safe() {
+        for ms in [0, 1, 32, 33, 66, 1000, u64::MAX] {
+            let (count, per_frame) = transition_frames(Duration::from_millis(ms));
+            assert!((2..=3600).contains(&count), "{ms} ms: count {count}");
+            assert!(per_frame > Duration::ZERO, "{ms} ms: zero frame duration");
+
+            let progress = |i: usize| i as f32 / (count - 1) as f32;
+            assert_eq!(progress(0), 0.0, "{ms} ms: first frame");
+            assert_eq!(progress(count - 1), 1.0, "{ms} ms: last frame");
+            for i in 0..count {
+                let p = progress(i);
+                assert!(p.is_finite() && (0.0..=1.0).contains(&p), "{ms} ms: frame {i} progress {p}");
+            }
+        }
+    }
+
+    #[test]
+    fn transition_frames_exact_values() {
+        let max = Duration::from_millis(u64::MAX);
+        let second = Duration::from_millis(1000);
+        for (duration, expected) in [
+            (Duration::ZERO, (2, Duration::from_nanos(1))),
+            (Duration::from_millis(1), (2, Duration::from_micros(500))),
+            (Duration::from_millis(32), (2, Duration::from_millis(16))),
+            (Duration::from_millis(33), (2, Duration::from_micros(16_500))),
+            (Duration::from_millis(66), (2, Duration::from_millis(33))),
+            (second, (30, second / 30)),
+            (max, (3600, max / 3600)),
+        ] {
+            assert_eq!(transition_frames(duration), expected, "{duration:?}");
         }
     }
 }
